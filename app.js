@@ -79,7 +79,28 @@
     tick: () => tone(1250, 0.045, 'square', 0.025),
     timeup: () => [523, 440, 349, 262].forEach((f, i) => tone(f, 0.26, 'triangle', 0.1, i * 0.16))
   };
-  function vib(ms) { if (S.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* nada */ } } }
+  // Vibración: Android usa navigator.vibrate; iPhone (iOS 17.4+) no lo tiene,
+  // así que se "toca" un interruptor invisible que hace un toquecito del motor de vibración
+  let hapEl = null;
+  function iosTap() {
+    try {
+      if (!hapEl) {
+        hapEl = document.createElement('label');
+        hapEl.setAttribute('aria-hidden', 'true');
+        hapEl.style.cssText = 'position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';
+        const inp = document.createElement('input');
+        inp.type = 'checkbox'; inp.setAttribute('switch', ''); inp.tabIndex = -1;
+        hapEl.appendChild(inp);
+        document.body.appendChild(hapEl);
+      }
+      hapEl.click();
+    } catch (e) { /* nada */ }
+  }
+  function vib(ms) {
+    if (!S.vib) return;
+    if (navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* nada */ } return; }
+    iosTap();
+  }
   document.addEventListener('pointerdown', () => ac(), { once: true });
 
   // ---------- Íconos ----------
@@ -561,7 +582,7 @@
       </div>
       <div class="toggle">Sonidos<button class="sw" role="switch" aria-label="Sonidos" aria-checked="${S.sound}" data-t="sound"></button></div>
       <div class="toggle"><span>Reloj por nivel<small style="display:block;font:800 12px Nunito;color:#7a5f4c">Apágalo para jugar sin prisa</small></span><button class="sw" role="switch" aria-label="Reloj por nivel" aria-checked="${S.timer}" data-t="timer"></button></div>
-      <div class="toggle">Vibración (Android)<button class="sw" role="switch" aria-label="Vibración" aria-checked="${S.vib}" data-t="vib"></button></div>
+      <div class="toggle">Vibración<button class="sw" role="switch" aria-label="Vibración" aria-checked="${S.vib}" data-t="vib"></button></div>
       <button class="btn cream sm" data-act="news">${I.gift.replace('<svg', '<svg style="width:18px;height:24px"')}Ver novedades</button>
       <button class="btn cream sm" id="rst" style="color:#a8355c">Borrar progreso</button>
       <p style="text-align:center;font-size:12px">La Despensa de Salchi · funciona sin internet</p>
