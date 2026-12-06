@@ -427,6 +427,7 @@
       const v = $('#nm').value.trim().replace(/\s+/g, ' ');
       if (!v) { $('#nm').focus(); SFX.bad(); $('#nm').animate([{ transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'none' }], 250); return; }
       S.name = v.slice(0, 14);
+      S.seen.news = NEWS_V;
       save(); SFX.woof();
       go('home');
     });
@@ -467,8 +468,29 @@
         </div>
       </div>
     </div>`;
+    if (S.seen.news !== NEWS_V) setTimeout(() => { if (screen === 'home' && !$('.modal', app)) openNews(); }, 600);
   }
   ACTS.play = () => go('game', S.level);
+
+  // ---------- Novedades ----------
+  const NEWS_V = 'v4';
+  function openNews() {
+    S.seen.news = NEWS_V; save();
+    const row = (ic, bg, t, d) => `<div class="nrow"><span class="nic" style="background:${bg}">${ic}</span><div><b>${t}</b><span>${d}</span></div></div>`;
+    modal(`<div class="sheet news">
+      <button class="close" data-act="close" aria-label="Cerrar">${I.close}</button>
+      <div class="floaty nsal">${salchiBody()}</div>
+      <div class="ribbon"><span class="lil ol">¡Novedades!</span></div>
+      <p>¡Hola, ${NAME()}! Salchi estuvo ocupado acomodando cosas nuevas:</p>
+      ${row(I.clock, '#efe6ff', 'Reloj por nivel', 'Arranca con tu primer movimiento. Si se acaba, el nivel cambia de acomodo. Se apaga en Ajustes.')}
+      ${row(I.hanger, '#ffe0eb', 'Ropero de Salchi', 'Usa tus estrellas para vestirlo: 31 prendas, ¡algunas carísimas!')}
+      ${row(I.gift.replace('<svg', '<svg style="width:22px;height:30px"'), '#fff1c7', 'Cajas sorpresa al azar', 'Huesitos, estrellas… ¡o una prenda especial!')}
+      ${row(I.hint, '#e3eefb', 'Zoom y 30 productos nuevos', 'Botones − / + para ver más grande. Ya hay 49 productos.')}
+      <div class="row"><button class="btn cream sm" data-act="ropero">${I.hanger}Ver el ropero</button><button class="btn green sm" data-act="close">${I.play}¡A jugar!</button></div>
+    </div>`);
+    SFX.woof();
+  }
+  ACTS.news = () => openNews();
   ACTS.ropero = () => go('ropero');
   ACTS.map = () => go('map');
   ACTS.col = () => go('col');
@@ -540,6 +562,7 @@
       <div class="toggle">Sonidos<button class="sw" role="switch" aria-label="Sonidos" aria-checked="${S.sound}" data-t="sound"></button></div>
       <div class="toggle"><span>Reloj por nivel<small style="display:block;font:800 12px Nunito;color:#7a5f4c">Apágalo para jugar sin prisa</small></span><button class="sw" role="switch" aria-label="Reloj por nivel" aria-checked="${S.timer}" data-t="timer"></button></div>
       <div class="toggle">Vibración (Android)<button class="sw" role="switch" aria-label="Vibración" aria-checked="${S.vib}" data-t="vib"></button></div>
+      <button class="btn cream sm" data-act="news">${I.gift.replace('<svg', '<svg style="width:18px;height:24px"')}Ver novedades</button>
       <button class="btn cream sm" id="rst" style="color:#a8355c">Borrar progreso</button>
       <p style="text-align:center;font-size:12px">La Despensa de Salchi · funciona sin internet</p>
     </div>`);
