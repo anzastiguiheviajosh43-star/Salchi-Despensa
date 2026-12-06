@@ -15,7 +15,7 @@
   // ---------- Guardado ----------
   const KEY = 'salchi.save.v1';
   const DEF = { name: '', datos: 'infantil', sound: true, vib: true, level: 1, stars: {}, best: {}, huesitos: 60,
-    boost: { undo: 3, hint: 3, shuffle: 2, slot: 1 }, zoom: 1, wallet: 0, wardrobe: { owned: {}, worn: {} }, found: {}, daily: { last: '', streak: 0, lastPlay: '' }, seen: {}, cur: null };
+    boost: { undo: 3, hint: 3, shuffle: 2, slot: 1 }, zoom: 1, timer: true, attempts: {}, wallet: 0, wardrobe: { owned: {}, worn: {} }, found: {}, daily: { last: '', streak: 0, lastPlay: '' }, seen: {}, cur: null };
   let S = load();
   function load() {
     try {
@@ -24,6 +24,7 @@
       out.boost = Object.assign({}, DEF.boost, s.boost || {});
       out.daily = Object.assign({}, DEF.daily, s.daily || {});
       out.wardrobe = Object.assign({ owned: {}, worn: {} }, s.wardrobe || {});
+      out.attempts = Object.assign({}, s.attempts || {});
       // Quien ya jugaba recibe sus estrellas ganadas en el monedero
       if (s.wallet == null) out.wallet = Object.keys(out.stars || {}).reduce((a, k) => a + out.stars[k], 0);
       return out;
@@ -74,7 +75,9 @@
     coin: () => { tone(988, 0.08, 'square', 0.04); tone(1319, 0.16, 'square', 0.04, 0.07); },
     ice: () => { tone(1500, 0.06, 'sine', 0.05); tone(1900, 0.09, 'sine', 0.04, 0.05); },
     unlock: () => { tone(600, 0.06, 'square', 0.04); tone(900, 0.14, 'triangle', 0.08, 0.06); },
-    star: (i) => tone(660 * Math.pow(1.26, i), 0.2, 'triangle', 0.1)
+    star: (i) => tone(660 * Math.pow(1.26, i), 0.2, 'triangle', 0.1),
+    tick: () => tone(1250, 0.045, 'square', 0.025),
+    timeup: () => [523, 440, 349, 262].forEach((f, i) => tone(f, 0.26, 'triangle', 0.1, i * 0.16))
   };
   function vib(ms) { if (S.vib && navigator.vibrate) { try { navigator.vibrate(ms); } catch (e) { /* nada */ } } }
   document.addEventListener('pointerdown', () => ac(), { once: true });
@@ -98,6 +101,7 @@
     home: `<svg viewBox="0 0 24 24" ${ST}><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>`,
     restart: `<svg viewBox="0 0 24 24" ${ST} stroke-width="2.6"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v5h5"/></svg>`,
     play: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5z"/></svg>`,
+    clock: `<svg viewBox="0 0 24 24" ${ST} stroke-width="2.6"><circle cx="12" cy="13" r="8"/><path d="M12 9v4.2l2.8 1.8M9.5 2.8h5M12 2.8V5"/></svg>`,
     hanger: `<svg viewBox="0 0 24 24" ${ST}><path d="M12 7.5a2 2 0 1 1 2-2c0 1.2-2 1.6-2 3V10M12 10L3 16.4a1 1 0 0 0 .6 1.8h16.8a1 1 0 0 0 .6-1.8L12 10z"/></svg>`,
     book: `<svg viewBox="0 0 24 24" ${ST}><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2zM4 20a2 2 0 0 0 2 2h13v-4"/></svg>`,
     shop: `<svg viewBox="0 0 24 24" ${ST}><path d="M4 9l1.5-5h13L20 9M4 9h16v11H4zM4 9c0 1.7 1.3 3 3 3s3-1.3 3-3c0 1.7 1.3 3 2 3s2-1.3 2-3c0 1.7 1.3 3 3 3s3-1.3 3-3"/></svg>`,
@@ -534,6 +538,7 @@
         <button type="button" data-d="general" aria-pressed="${S.datos === 'general'}">General<small>Con más detalle</small></button>
       </div>
       <div class="toggle">Sonidos<button class="sw" role="switch" aria-label="Sonidos" aria-checked="${S.sound}" data-t="sound"></button></div>
+      <div class="toggle"><span>Reloj por nivel<small style="display:block;font:800 12px Nunito;color:#7a5f4c">Apágalo para jugar sin prisa</small></span><button class="sw" role="switch" aria-label="Reloj por nivel" aria-checked="${S.timer}" data-t="timer"></button></div>
       <div class="toggle">Vibración (Android)<button class="sw" role="switch" aria-label="Vibración" aria-checked="${S.vib}" data-t="vib"></button></div>
       <button class="btn cream sm" id="rst" style="color:#a8355c">Borrar progreso</button>
       <p style="text-align:center;font-size:12px">La Despensa de Salchi · funciona sin internet</p>
@@ -559,8 +564,10 @@
 
   function startGame(n) {
     n = n || S.level;
-    G = E.generate(n);
-    if (S.cur && S.cur.n === n) { Object.assign(G, clone(S.cur.g)); G.history = []; }
+    const attempt = S.attempts[n] || 0;
+    G = E.generate(n, attempt);
+    G.timeLeft = G.timeLimit; G.clockOn = false;
+    if (S.cur && S.cur.n === n && (S.cur.attempt || 0) === attempt) { Object.assign(G, clone(S.cur.g)); G.history = []; }
     sel = null; busy = false; hintData = null; tipCount = 0; levelNew = [];
     const z = E.zoneOf(n);
     const sub = n % 10 === 0 ? 'Nivel cofre · ' + z.name : 'Pasillo ' + (z.tier + 1) + ' · ' + z.name;
@@ -569,7 +576,7 @@
         <div class="hud-r1">
           <button class="ibtn" data-act="pause" aria-label="Pausa" style="background:#8a62e6">${I.pause}</button>
           <div class="lvl"><span class="lil ol">Nivel ${n}</span><small>${esc(sub)}</small></div>
-          ${pillBones()}
+          ${S.timer ? `<div class="timer ${G.clockOn ? '' : 'idle'}" id="timer" role="timer" aria-label="Tiempo restante"><span class="ic">${I.clock}</span><span id="tleft">${fmtTime(G.timeLeft)}</span></div>` : pillBones()}
         </div>
         <div class="hud-r2">
           <div class="score"><small>PUNTOS</small><span class="lil ol" id="score">0</span></div>
@@ -603,20 +610,75 @@
     renderBoard(G.comps);
     persist();
     resetIdle();
+    lastTs = performance.now();
+    clearInterval(clockT); clockT = setInterval(tick, 250);
     setTimeout(intro, 350);
   }
+
+  // ---------- Reloj del nivel ----------
+  let clockT = null, lastTs = 0, lastShown = -1;
+  function fmtTime(t) { t = Math.max(0, Math.ceil(t)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); }
+  function startClock() { if (G && !G.clockOn) { G.clockOn = true; const el = $('#timer'); if (el) el.classList.remove('idle'); } }
+  function tick() {
+    const now = performance.now();
+    const dt = Math.min(1, (now - lastTs) / 1000);
+    lastTs = now;
+    if (!G || G.done || G.timeUp || !S.timer || !G.clockOn) return;
+    if (document.hidden || $('.modal', app)) return;
+    G.timeLeft -= dt;
+    const sec = Math.max(0, Math.ceil(G.timeLeft));
+    if (sec !== lastShown) {
+      lastShown = sec;
+      const el = $('#tleft'); if (el) el.textContent = fmtTime(sec);
+      const box = $('#timer'); if (box) box.classList.toggle('warn', sec <= 20);
+      if (sec <= 10 && sec > 0) SFX.tick();
+      if (sec % 5 === 0) persist();
+    }
+    if (G.timeLeft <= 0) { G.timeLeft = 0; timeUp(); }
+  }
+  function timeUp() {
+    if (!G || G.done) return;
+    G.timeUp = true;
+    onCancel(); sel = null; hintData = null;
+    const n = G.n;
+    S.attempts[n] = (S.attempts[n] || 0) + 1;
+    S.cur = null; save();
+    SFX.timeup(); setPeek('sad');
+    const left = G.comps.reduce((a, c) => a + E.itemsLeft(c), 0);
+    const trios = Math.ceil(left / 3);
+    const price = 30;
+    modal(`<div class="sheet">
+      <div style="width:100px;margin:0 auto">${salchiFace('sad')}</div>
+      <h2>¡Se acabó el tiempo!</h2>
+      <p>${trios <= 3 ? `¡Te faltaron solo ${trios} ${trios === 1 ? 'trío' : 'tríos'}, ${NAME()}!` : `Te faltaron ${trios} tríos, ${NAME()}.`} Si lo intentas de nuevo, Salchi te acomoda los productos de otra forma.</p>
+      <button class="btn green" data-act="retry" style="min-height:58px;font-size:21px">${I.shuffle}Otro acomodo</button>
+      <button class="btn gold sm" data-act="moretime" ${S.huesitos < price ? 'disabled' : ''}><span style="display:inline-flex;width:20px">${I.bone}</span>+30 segundos · ${price}</button>
+      <button class="btn cream sm" data-act="home">${I.home}Inicio</button>
+    </div>`);
+  }
+  ACTS.retry = () => { const n = G ? G.n : S.level; S.cur = null; save(); go('game', n); };
+  ACTS.moretime = () => {
+    if (!G || S.huesitos < 30) return;
+    S.huesitos -= 30;
+    S.attempts[G.n] = Math.max(0, (S.attempts[G.n] || 1) - 1);
+    G.timeLeft = 30; G.timeUp = false;
+    closeModal(); refreshBones(); SFX.coin(); setPeek('happy');
+    lastShown = -1; lastTs = performance.now(); persist();
+    toast('¡+30 segundos!', `¡Rápido, ${NAME()}, tú puedes!`, { mood: 'joy', ms: 2500 });
+  };
   function endGame() {
     if (!G) return;
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onCancel);
     window.removeEventListener('resize', onResize);
-    clearTimeout(idleT); removeTuto(); clearGhost();
+    clearTimeout(idleT); removeTuto(); clearGhost(); clearInterval(clockT);
     G = null; drag = null;
   }
   function persist() {
     if (!G) return;
-    S.cur = { n: G.n, g: { comps: G.comps, score: G.score, streak: G.streak, bestStreak: G.bestStreak, matches: G.matches, catMatches: G.catMatches, giftOpened: G.giftOpened, usedShuffle: G.usedShuffle, moves: G.moves, found: G.found } };
+    if (G.timeUp) return;
+    S.cur = { n: G.n, attempt: G.attempt || 0, g: { timeLeft: G.timeLeft, clockOn: G.clockOn, comps: G.comps, score: G.score, streak: G.streak, bestStreak: G.bestStreak, matches: G.matches, catMatches: G.catMatches, giftOpened: G.giftOpened, usedShuffle: G.usedShuffle, moves: G.moves, found: G.found } };
     save();
   }
 
@@ -637,7 +699,9 @@
       SFX.woof();
       return;
     }
-    toast(n % 10 === 0 ? `¡Nivel cofre, ${NAME()}!` : `¡A acomodar, ${NAME()}!`, G.metas.filter((m) => !m.bonus).map((m) => m.text).join(' · '), { ms: 3500 });
+    const goals = G.metas.filter((m) => !m.bonus).map((m) => m.text).join(' · ');
+    const clockTxt = S.timer && !G.clockOn ? ` · Tienes ${fmtTime(G.timeLeft)}; el reloj arranca con tu primer movimiento.` : '';
+    toast(n % 10 === 0 ? `¡Nivel cofre, ${NAME()}!` : (G.attempt ? `¡Otro acomodo, ${NAME()}!` : `¡A acomodar, ${NAME()}!`), goals + clockTxt, { ms: S.timer ? 5000 : 3500 });
   }
 
   // ---------- Tamaños según la pantalla ----------
@@ -900,7 +964,7 @@
     if (!ev.moved) { SFX.bad(); renderBoard(G.comps); return; }
     hintData = null; renderBoosters();
     if (G.n === 1 && !S.seen.tuto) { S.seen.tuto = true; save(); }
-    SFX.drop(); vib(10);
+    SFX.drop(); vib(10); startClock();
     const disp = clone(pre);
     disp[ev.to.c].front[ev.to.s] = disp[fromC].front[from.s];
     disp[fromC].front[from.s] = null;
@@ -1018,7 +1082,7 @@
       renderBoard(G.comps); renderBoosters(); SFX.reveal();
       setTimeout(() => { if (G && hintData === h) { hintData = null; renderBoard(G.comps); renderBoosters(); } }, 5000);
     } else if (k === 'shuffle') {
-      S.boost.shuffle--; save();
+      S.boost.shuffle--; save(); startClock();
       const ev = E.shuffleBoard(G, Date.now());
       hintData = null; sel = null;
       SFX.reveal();
@@ -1077,14 +1141,14 @@
     modal(`<div class="sheet">
       <div style="width:96px;margin:0 auto">${salchiFace('happy')}</div>
       <h2>Pausa</h2>
-      <p>Tu partida se guarda sola, ${NAME()}. Puedes salir y seguir después.</p>
+      <p>${S.timer ? 'El reloj está en pausa. ' : ''}Tu partida se guarda sola, ${NAME()}. Puedes salir y seguir después.</p>
       <button class="btn green" data-act="close" style="min-height:56px;font-size:22px">${I.play}Seguir jugando</button>
       <div class="row"><button class="btn cream sm" data-act="restart">${I.restart}Reiniciar</button><button class="btn cream sm" data-act="home">${I.home}Inicio</button></div>
       <div class="toggle">Sonidos<button class="sw" role="switch" aria-label="Sonidos" aria-checked="${S.sound}" id="psw"></button></div>
     </div>`);
     $('#psw').addEventListener('click', (e) => { S.sound = !S.sound; save(); e.currentTarget.setAttribute('aria-checked', S.sound); });
   };
-  ACTS.restart = () => { const n = G ? G.n : S.level; S.cur = null; save(); go('game', n); };
+  ACTS.restart = () => { const n = G ? G.n : S.level; S.attempts[n] = (S.attempts[n] || 0) + 1; S.cur = null; save(); go('game', n); };
   ACTS.next = () => go('game', S.level);
   ACTS.replay = (b) => { const n = +b.dataset.n; if (S.cur && S.cur.n !== n) S.cur = null; go('game', n); };
 
@@ -1116,7 +1180,7 @@
   function showWin() {
     if (!G) return;
     const n = G.n;
-    const f = E.finalize(G);
+    const f = E.finalize(G, { timeLeft: S.timer && G.clockOn ? G.timeLeft : 0 });
     const chest = n % 10 === 0;
     const bones = 10 + f.stars * 5 + (chest ? 50 : 0) + G.giftOpened * 10;
     const prevBest = S.best[n] || 0;
@@ -1143,6 +1207,7 @@
       <div class="wbox">
         <b class="lil" style="font-size:17px;color:#7048d0">Metas del nivel</b>
         ${f.metas.map((x) => `<div class="mrow"><span class="ck ${x.done ? 'y' : ''}">${x.done ? I.check : ''}</span><span>${esc(x.text)}</span><b>${x.done ? '+' + x.bonusPts : ''}</b></div>`).join('')}
+        ${f.timeBonus ? `<div class="mrow"><span class="ck y">${I.clock}</span><span>Tiempo de sobra (${fmtTime(G.timeLeft)})</span><b>+${fmt(f.timeBonus)}</b></div>` : ''}
       </div>
       ${newOnes.length ? `<div class="newfound"><div class="pic">${itemHTML(newOnes[0], 0, 0, 'a-' + CAT[newOnes[0]].anim)}</div><div style="display:flex;flex-direction:column;gap:3px"><span class="chip" style="align-self:flex-start;background:#8a52ec;color:#fff">NUEVO EN TU COLECCIÓN</span><b class="lil" style="font-size:18px">${CAT[newOnes[0]].name}${newOnes.length > 1 ? ' y más' : ''}</b><span style="font:800 12.5px/1.35 Nunito">${esc(S.datos === 'general' ? CAT[newOnes[0]].g : CAT[newOnes[0]].i)}</span></div></div>` : ''}
       <div class="rewards"><div>${I.bone}+${bones} huesitos</div><div>${I.star()}${newStars ? '+' + newStars + ' al ropero' : 'Ya las tenías'}</div></div>${chest ? `<div class="rewards"><div>${I.chest}Cofre: +1 de cada ayuda</div></div>` : ''}

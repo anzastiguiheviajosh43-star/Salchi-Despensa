@@ -214,9 +214,11 @@
 
   function emptyComp() { return { front: [null, null, null], back: [], frozen: 0, lock: 0 }; }
 
-  function generate(n) {
+  // attempt: cada reintento cambia el acomodo del nivel
+  function generate(n, attempt) {
+    attempt = attempt || 0;
     const P = levelParams(n);
-    const rnd = rngFor(n * 7919 + 13);
+    const rnd = rngFor(n * 7919 + 13 + attempt * 104729);
     const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
     const shuffle = (arr) => { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); const t = arr[i]; arr[i] = arr[j]; arr[j] = t; } return arr; };
     const C = P.rows * P.cols;
@@ -315,9 +317,15 @@
     const base = triples * 100;
     const stars = [base, Math.round((base * 1.3 + 300) / 50) * 50, Math.round((base * 1.6 + 600) / 50) * 50];
 
+    // Tiempo límite: según cuántos tríos pide la misión y qué tan difícil es el pasillo
+    const spt = Math.max(10, 16 - P.tier);
+    let secs = 20 + triples * spt + (P.frozen + P.locks) * 15 + giftT * 10;
+    if (P.chest) secs *= 1.1;
+    const timeLimit = Math.ceil(secs / 10) * 10;
+
     comps.push(Object.assign(emptyComp(), { basket: true, active: false }));
     return {
-      n, P, comps, metas, stars, triples, kinds: chosen,
+      n, attempt, P, comps, metas, stars, triples, kinds: chosen, timeLimit,
       score: 0, streak: 0, bestStreak: 0, matches: 0, catMatches: {}, giftOpened: 0,
       usedShuffle: false, moves: 0, history: [], found: [], done: false
     };
@@ -619,15 +627,16 @@
     return 0;
   }
 
-  function finalize(g) {
+  function finalize(g, extra) {
+    const timeBonus = extra && extra.timeLeft > 0 ? Math.round(extra.timeLeft) * 5 : 0;
     const metas = g.metas.map((m) => {
       const done = metaProgress(g, m) >= m.target;
       return Object.assign({}, m, { done, bonusPts: done ? (m.bonus ? 500 : 300) : 0 });
     });
     const bonus = metas.reduce((s, m) => s + m.bonusPts, 0);
-    const total = g.score + bonus;
+    const total = g.score + bonus + timeBonus;
     const stars = g.stars.filter((t) => total >= t).length;
-    return { base: g.score, bonus, total, stars: Math.max(1, stars), metas };
+    return { base: g.score, bonus, timeBonus, total, stars: Math.max(1, stars), metas };
   }
 
   const Engine = { CATALOG, ORDER, CATS, zoneOf, levelParams, generate, move, undo, shuffleBoard, hint, activateBasket, interactable, neighbors, isWin, isStuck, emptySlots, finalize, metaProgress, itemsLeft };
