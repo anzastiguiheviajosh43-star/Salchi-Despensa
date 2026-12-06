@@ -505,7 +505,7 @@
       <p>¡Hola, ${NAME()}! Salchi estuvo ocupado acomodando cosas nuevas:</p>
       ${row(I.clock, '#efe6ff', 'Reloj por nivel', 'Arranca con tu primer movimiento. Si se acaba, el nivel cambia de acomodo. Se apaga en Ajustes.')}
       ${row(I.hanger, '#ffe0eb', 'Ropero de Salchi', 'Usa tus estrellas para vestirlo: 31 prendas, ¡algunas carísimas!')}
-      ${row(I.gift.replace('<svg', '<svg style="width:22px;height:30px"'), '#fff1c7', 'Cajas sorpresa al azar', 'Huesitos, estrellas… ¡o una prenda especial!')}
+      ${row(I.gift.replace('<svg', '<svg style="width:18px;height:25px"'), '#fff1c7', 'Cajas sorpresa al azar', 'Huesitos, estrellas… ¡o una prenda especial!')}
       ${row(I.hint, '#e3eefb', 'Zoom y 30 productos nuevos', 'Botones − / + para ver más grande. Ya hay 49 productos.')}
       <div class="row"><button class="btn cream sm" data-act="ropero">${I.hanger}Ver el ropero</button><button class="btn green sm" data-act="close">${I.play}¡A jugar!</button></div>
     </div>`);

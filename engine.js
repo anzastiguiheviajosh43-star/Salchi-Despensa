@@ -318,9 +318,9 @@
     const stars = [base, Math.round((base * 1.3 + 300) / 50) * 50, Math.round((base * 1.6 + 600) / 50) * 50];
 
     // Tiempo límite: según cuántos tríos pide la misión y qué tan difícil es el pasillo
-    const spt = Math.max(10, 16 - P.tier);
-    let secs = 20 + triples * spt + (P.frozen + P.locks) * 15 + giftT * 10;
-    if (P.chest) secs *= 1.1;
+    // ~3 movimientos por trío a paso tranquilo; menos margen en pasillos avanzados
+    const spt = Math.max(6, 8 - P.tier * 0.5);
+    let secs = 15 + triples * spt + (P.frozen + P.locks) * 10 + giftT * 5;
     const timeLimit = Math.ceil(secs / 10) * 10;
 
     comps.push(Object.assign(emptyComp(), { basket: true, active: false }));
